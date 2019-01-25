@@ -1530,7 +1530,7 @@ wget https://docs.projectcalico.org/v3.1/getting-started/kubernetes/installation
 sed -i 's@.*etcd_endpoints:.*@\ \ etcd_endpoints:\ \"https://192.168.30.147:2379\"@gi' calico.yaml
 # 替换 Etcd 证书
 修改 Etcd 相关配置，以下列出主要修改部分(etcd 证书内容需要被 base64 转码)
-
+```
 export ETCD_CERT=`cat /etc/etcd/ssl/etcd.pem | base64 | tr -d '\n'`
 export ETCD_KEY=`cat /etc/etcd/ssl/etcd-key.pem | base64 | tr -d '\n'`
 export ETCD_CA=`cat /etc/etcd/ssl/etcd-root-ca.pem | base64 | tr -d '\n'`
@@ -1543,6 +1543,7 @@ sed -i "s@.*etcd-ca:.*@\ \ etcd-ca:\ ${ETCD_CA}@gi" calico.yaml
 sed -i 's@.*etcd_ca:.*@\ \ etcd_ca:\ "/calico-secrets/etcd-ca"@gi' calico.yaml
 sed -i 's@.*etcd_cert:.*@\ \ etcd_cert:\ "/calico-secrets/etcd-cert"@gi' calico.yaml
 sed -i 's@.*etcd_key:.*@\ \ etcd_key:\ "/calico-secrets/etcd-key"@gi' calico.yaml
+```
 # 设定calico的地址池，注意不要与集群IP与宿主机IP段相同
 
 sed -i s/192.168.0.0/172.16.0.0/g calico.yaml
@@ -1560,17 +1561,18 @@ https://kubernetes.io/docs/reference/access-authn-authz/rbac/#rolebinding-and-cl
 pause.tar
 
 不导入镜像会超时
-
+```
 Events:
   Type     Reason                  Age               From               Message
   ----     ------                  ----              ----               -------
   Normal   Scheduled               51s               default-scheduler  Successfully assigned default/nginx-deployment-7c5b578d88-lckk2 to node
   Warning  FailedCreatePodSandBox  5s (x3 over 43s)  kubelet, node      Failed create pod sandbox: rpc error: code = Unknown desc = failed pulling image "gcr.io/google_containers/pause-amd64:3.0": Error response from daemon: Get https://gcr.io/v1/_ping: dial tcp 108.177.125.82:443: getsockopt: connection timed out
+```
 提示：因为calico的镜像在国外，我这里已经将镜像到处，大家使用docker load <calio.tar将镜像导入即可
 calico镜像及yaml文件打包 密码：wxi1
 
 建议将calico的master节点和node节点镜像都相同
-
+```
 [root@node ~]# docker images
 REPOSITORY                  TAG                 IMAGE ID            CREATED             SIZE
 nginx                       1.13.2-alpine       2d92198f40ec        12 months ago       15.5 MB
@@ -1584,8 +1586,9 @@ ddc4cb8dae60: Loading layer [==================================================>
 c7227c83afaf: Loading layer [==================================================>] 4.801 MB/4.801 MB
 2e0e333a66b6: Loading layer [==================================================>] 231.8 MB/231.8 MB
 Loaded image: quay.io/calico/node:v3.1.3
-
+```
 master有以下镜像
+```
 [root@master ~]# docker images
 REPOSITORY                             TAG                 IMAGE ID            CREATED             SIZE
 quay.io/calico/node                    v3.1.3              7eca10056c8e        7 weeks ago         248 MB
@@ -1595,8 +1598,9 @@ gcr.io/google_containers/pause-amd64   3.0                 99e59f495ffa        2
 [root@master ~]#
 
 @@@@@@@@@@@@@@@@@@@@@@@@@
-
+```
 Node有以下镜像
+```
 [root@node ~]# docker images
 REPOSITORY                             TAG                 IMAGE ID            CREATED             SIZE
 quay.io/calico/node                    v3.1.3              7eca10056c8e        7 weeks ago         248 MB
@@ -1607,16 +1611,16 @@ gcr.io/google_containers/pause-amd64   3.0                 99e59f495ffa        2
 
 kubectl apply -f rbac.yaml 
 kubectl create -f calico.yaml
-
+```
 
 Cliaco 官方文档要求 kubelet 启动时要配置使用 cni 插件 --network-plugin=cni，同时 kube-proxy 
 不能使用 --masquerade-all 启动(会与 Calico policy 冲突)，所以需要修改所有 kubelet 和 proxy 配置文件
 
 #修改所有的kubelet配置，在运行参数中加上以下参数
-
+```
 vim /etc/kubernetes/kubelet
               --network-plugin=cni \
-              
+ ```             
 #注意在这部的时候最好重启下kubelet服务与docker服务，避免配置更新不及时造成的错误
 systemctl daemon-reload
 systemctl restart docker
@@ -1624,32 +1628,33 @@ systemctl restart kubelet
 
 启动之后,查看pod
 
-
+```
 [root@master ~]# kubectl get pod -o wide --namespace=kube-system
 NAME                                        READY     STATUS    RESTARTS   AGE       IP              NODE
 calico-node-8977h                           2/2       Running   0          2m        192.168.60.25   node
 calico-node-bl9mf                           2/2       Running   0          2m        192.168.60.24   master
 calico-policy-controller-79bc74b848-7l6zb   1/1       Running   0          2m        192.168.60.24   master
 Pod Yaml参考https://mritd.me/2017/07/31/calico-yml-bug/
-
+```
 
 
 calicoctl
 calicoctl 1.0之后calicoctl管理的都是资源（resource），之前版本的ip pool，profile， policy等都是资源。资源通过yaml或者json格式方式来定义，通过calicoctl create或者apply来创建和应用，通过calicoctl get命令来查看
 
 calicoctl 下载
-
+```
 wget https://github.com/projectcalico/calicoctl/releases/download/v3.1.3/calicoctl
 chmod +x calicoctl 
 mv calicoctl /usr/bin/
-
+```
 #下载不下来往上翻，我已经上传到百度云
 检查calicoctl是否安装成功
-
+```
 [root@master yaml]# calicoctl version
 Version:      v1.3.0
 Build date:   
 Git commit:   d2babb6
+```
 配置calicoctl的datastore
 
 [root@master ~]# mkdir -p /etc/calico/
@@ -1658,7 +1663,7 @@ Git commit:   d2babb6
 
 下载的默认是3.1，修改版本即可下载2.6
 2.6版本配置如下
-
+```
 cat > /etc/calico/calicoctl.cfg<<EOF
 apiVersion: v1
 kind: calicoApiConfig
@@ -1670,9 +1675,10 @@ spec:
   etcdCertFile: "/etc/etcd/ssl/etcd.pem"
   etcdCACertFile: "/etc/etcd/ssl/etcd-root-ca.pem"
 EOF
+```
 #需要连接ETCD，此处的地址是etcd的（Master上）
 3.1的只需要根据相关的修改就可以
-
+```
 apiVersion: projectcalico.org/v3
 kind: CalicoAPIConfig
 metadata:
@@ -1682,12 +1688,13 @@ spec:
   etcdKeyFile: "/etc/etcd/ssl/etcd-key.pem"
   etcdCertFile: "/etc/etcd/ssl/etcd.pem"
   etcdCACertFile: "/etc/etcd/ssl/etcd-root-ca.pem"
+```
 官方文档：https://docs.projectcalico.org/v3.1/usage/calicoctl/configure/
 
 不同版本有不同版本的配置，建议参考官方文档~
 
 #查看calico状态
-
+```
 [root@master calico]# calicoctl node status
 Calico process is running.
 
@@ -1700,8 +1707,9 @@ IPv4 BGP status
 
 IPv6 BGP status
 No IPv6 peers found.
+```
 查看deployment
-
+```
 [root@master ~]# kubectl get deployment  --namespace=kube-system 
 NAME                       DESIRED   CURRENT   UP-TO-DATE   AVAILABLE   AGE
 calico-kube-controllers    1         1         1            1           4h
@@ -1712,18 +1720,19 @@ NAME                                      READY     STATUS    RESTARTS   AGE    
 calico-kube-controllers-b785696ff-b7kjv   1/1       Running   0          4h        192.168.30.148   node
 calico-node-szl6m                         2/2       Running   0          4h        192.168.30.148   node
 calico-node-tl4xc                         2/2       Running   0          4h        192.168.30.147   master
+```
 查看创建后的
-
+```
 [root@master ~]# kubectl get pod,svc -n kube-system
 NAME                                          READY     STATUS    RESTARTS   AGE
 pod/calico-kube-controllers-b785696ff-b7kjv   1/1       Running   0          4h
 pod/calico-node-szl6m                         2/2       Running   0          4h
 pod/calico-node-tl4xc                         2/2       Running   0          4h
 pod/kube-dns-66544b5b44-vg8lw                 2/3       Running   5          4m
-
+```
 测试
 创建完calico,我们需要测试一下是否正常
-
+```
 cat > test.service.yaml << EOF
 kind: Service
 apiVersion: v1
@@ -1740,10 +1749,10 @@ spec:
   type: NodePort
   EOF
   
-  
+```
   ##暴露的端口是31000
 编辑deploy文件
-
+```
 cat > test.deploy.yaml << EOF
 apiVersion: apps/v1beta2
 kind: Deployment
@@ -1767,7 +1776,7 @@ spec:
         - containerPort: 80
 EOF
 
-
+```
 Kube-DNS安装
 
 
@@ -1813,17 +1822,18 @@ kubectl create -f kube-dns.yaml
 
 #需要修改yaml的imag地址，和本地镜像对接
 查看pod
-
+```
 [root@master ~]# kubectl get pods --namespace=kube-system 
 NAME                                      READY     STATUS    RESTARTS   AGE
 calico-kube-controllers-b49d9b875-8bwz4   1/1       Running   0          3h
 calico-node-5vnsh                         2/2       Running   0          3h
 calico-node-d8gqr                         2/2       Running   0          3h
 kube-dns-864b8bdc77-swfw5                 3/3       Running   0          2h
+```
 验证
 
 #创建一组pod和Server 查看pod内网通信是否正常
-
+```
 [root@master test]# cat demo.deploy.yml
 apiVersion: apps/v1beta2
 kind: Deployment
@@ -1845,7 +1855,7 @@ spec:
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 80
-        
+```        
 顺便验证一下内外网的通信
 
 
@@ -1889,6 +1899,7 @@ https://github.com/kubernetes/kubernetes/blob/master/cluster/addons/dns/kube-dns
 ## 直接下载需要修改配置
 
 自动扩容yaml文件
+```
 [root@master calico]# cat dns-horizontal-autoscaler.yaml
 # Copyright 2016 The Kubernetes Authors.
 #
@@ -1991,3 +2002,4 @@ spec:
       serviceAccountName: kube-dns-autoscaler
 [root@master calico]#
 
+```
