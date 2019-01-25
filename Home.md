@@ -845,7 +845,7 @@ KUBE_API_ARGS="--authorization-mode=RBAC,Node \
 #需要修改的地址是etcd的，集群逗号为分隔符填写
 
 controller-manager 配置
-
+```
 cat > /etc/kubernetes/controller-manager  <<EOF
 ###
 # The following values are used to configure the kubernetes controller-manager
@@ -865,9 +865,9 @@ KUBE_CONTROLLER_MANAGER_ARGS="--address=0.0.0.0 \
                           --node-monitor-period=5s \
                           --pod-eviction-timeout=60s"
 EOF
-
+```
 scheduler 配置
-
+```
 cat >scheduler <<EOF
 ###
 # kubernetes scheduler config
@@ -877,13 +877,13 @@ cat >scheduler <<EOF
 # Add your own!
 KUBE_SCHEDULER_ARGS="--leader-elect=true --address=0.0.0.0"
 EOF
-
+```
 设置服务启动脚本
 
 Kubernetes服务的组件配置已经生成，接下来我们配置组件的启动脚本
 
 ###kube-apiserver.service服务脚本###
-
+```
 vim /usr/lib/systemd/system/kube-apiserver.service
 
 [Unit]
@@ -958,7 +958,7 @@ LimitNOFILE=65536
 
 [Install]
 WantedBy=multi-user.target
-
+```
 启动kube-apiserver、kube-controller-manager、kube-schedule
 
 systemctl daemon-reload
@@ -975,25 +975,28 @@ systemctl enable kube-scheduler
 提示：kube-apiserver是主要服务，如果apiserver启动失败其他的也会失败
 
 验证是否成功
+```
 [root@master system]# kubectl get cs
 NAME                 STATUS    MESSAGE         ERROR
 controller-manager   Healthy   ok                       
 scheduler            Healthy   ok                       
 etcd-0               Healthy   {"health":     "true"} 
-
+```
 #创建ClusterRoleBinding
 
 由于 kubelet 采用了 TLS     Bootstrapping，所有根绝 RBAC 控制策略，kubelet 使用的用户     kubelet-bootstrap 是不具备任何访问 API权限的
 
 这是需要预先在集群内创建 ClusterRoleBinding  授予其 system:node-bootstrapper Role
+```
 kubectl create clusterrolebinding  kubelet-bootstrap \
   --clusterrole=system:node-bootstrapper \
   --user=kubelet-bootstrap
   
-  
+```  
 删除命令------ 不执行！
+```
 kubectl delete  clusterrolebinding   kubelet-bootstrap
-
+```
 8.Master 上安装node节点
 
 对于node节点，master也可以进行安装
@@ -1001,7 +1004,7 @@ kubectl delete  clusterrolebinding   kubelet-bootstrap
 master上node节点安装kube-proxy、kubelet
 
 ######Kuberlet配置
-
+```
 cat >/etc/kubernetes/kubelet <<EOF
 ###
 # kubernetes kubelet (minion) config
@@ -1030,7 +1033,7 @@ KUBELET_ARGS="--cgroup-driver=cgroupfs \
               --serialize-image-pulls=false \
                 --pod-infra-container-image=gcr.io/google_containers/pause-amd64:3.0"
 EOF
-
+```
 
 将IP地址修改为master上的IP地址和主机名，其他不需要修改
 
@@ -1039,7 +1042,7 @@ EOF
 ###kubelet.service服务脚本###
 
 文件名称：kubelet.service
-
+```
 vim /usr/lib/systemd/system/kubelet.service
 
 [Unit]
@@ -1066,13 +1069,13 @@ KillMode=process
 
 [Install]
 WantedBy=multi-user.target
-
+```
 创建工程目录
 
 /var/lib/kubelet 这个目录如果没有需要我们手动创建mkdir /var/lib/kubelet -p
 
 #kube-proxy配置
-
+```
 cat >/etc/kubernetes/proxy <<EOF
 ###
 # kubernetes proxy config
@@ -1085,11 +1088,11 @@ KUBE_PROXY_ARGS="--bind-address=192.168.30.147 \
                     --kubeconfig=/etc/kubernetes/kube-proxy.kubeconfig \
                     --cluster-cidr=10.254.0.0/16"
 EOF
-
+```
 #master ip && name
 
 kube-proxy启动脚本
-
+```
 vim /usr/lib/systemd/system/kube-proxy.service
 
 [Unit]
@@ -1110,13 +1113,13 @@ LimitNOFILE=65536
 
 [Install]
 WantedBy=multi-user.target
-
+```
 启动kubelet and Kube-proxy
-
+```
 systemctl daemon-reload
 systemctl restart kube-proxy
 systemctl restart kubelet
-
+```
 当我们启动完成之后，在kubelet日志中可以看到下面的日志，提示我们已经创建好了，但是需要我    们通过一下认证。
 通过kubectl get csr查看
 1.Docker安装
@@ -1127,17 +1130,17 @@ systemctl restart kubelet
 虽然 Node 节点上没有 Etcd，但是如果部署网络组件，如 calico、flannel 等时，网络组件需要联通 Etcd 就会用到 Etcd 的相关证书。
 
 从Mster节点上将hyperkuber kubelet kubectl kube-proxy 拷贝至node上
-
+```
 for i in hyperkube kubelet kubectl kube-proxy;do
 scp ./kubernetes/server/bin/$i 192.168.60.25:/usr/bin/
 ssh 192.168.30.148 chmod 755 /usr/bin/$i
 done
-
+```
 ##这里的IP是node节点ip
 
 分发K8s证书
 cd K8S证书目录
-
+```
 cd /root/kubernets_ssl/
 for IP in 192.168.30.148;do
     ssh $IP mkdir -p /etc/kubernetes/ssl
@@ -1146,8 +1149,9 @@ for IP in 192.168.30.148;do
     ssh $IP useradd -s /sbin/nologin/ kube
     ssh $IP chown -R kube:kube /etc/kubernetes/ssl
 done
+```
 分发ETCD证书
-
+```
 for IP in 192.168.30.148;do
     cd /root/etcd_ssl
     ssh $IP mkdir -p /etc/etcd/ssl
@@ -1155,11 +1159,14 @@ for IP in 192.168.30.148;do
     ssh $IP chmod -R 644 /etc/etcd/ssl/*
     ssh $IP chmod 755 /etc/etcd/ssl
 done
+```
 给Node设置文件权限
-
+```
 ssh root@192.168.30.148 mkdir -p /var/log/kube-audit /usr/libexec/kubernetes &&
 ssh root@192.168.30.148 chown -R kube:kube /var/log/kube-audit /usr/libexec/kubernetes &&
 ssh root@192.168.30.148 chmod -R 755 /var/log/kube-audit /usr/libexec/kubernetes
+```
+
 3.Node节点配置
 node 节点上配置文件同样位于 /etc/kubernetes 目录
 node 节点只需要修改 config kubelet proxy这三个配置文件，修改如下
@@ -1168,7 +1175,7 @@ node 节点只需要修改 config kubelet proxy这三个配置文件，修改如
 
 注意: config 配置文件(包括下面的 kubelet、proxy)中全部未 定义 API Server 地址，因为 kubelet 和 kube-proxy 组件启动时使用了 --require-kubeconfig 选项，该选项会使其从 *.kubeconfig 中读取 API Server 地址，而忽略配置文件中设置的；
 所以配置文件中设置的地址其实是无效的
-
+```
 cat > /etc/kubernetes/config <<EOF
 ###
 # kubernetes system config
@@ -1223,10 +1230,10 @@ KUBELET_ARGS="--cgroup-driver=cgroupfs \
               --serialize-image-pulls=false \
               --pod-infra-container-image=gcr.io/google_containers/pause-amd64:3.0"
 EOF
-
+```
 #这里的IP地址是node的IP地址和主机名
 复制启动脚本
-
+```
 vim /usr/lib/systemd/system/kubelet.service
 
 [Unit]
@@ -1253,12 +1260,14 @@ KillMode=process
 
 [Install]
 WantedBy=multi-user.target
+```
 mkdir /var/lib/kubelet -p
 工程目录我们设置在/var/lib/kubele需要我们手动创建
 
 启动kubelet
-
+```
 sed -i 's#127.0.0.1#192.168.30.147#g' /etc/kubernetes/bootstrap.kubeconfig
+```
 #这里的地址是master地址
 #这里是为了测试kubelet是否可以连接到master上，后面启动nginx的作用是为了master的高可用
 
@@ -1267,7 +1276,7 @@ systemctl daemon-reload
 systemctl restart kubelet
 systemctl enable kubelet
 #修改kube-proxy配置
-
+```
 cat >/etc/kubernetes/proxy <<EOF
 ###
 # kubernetes proxy config
@@ -1280,10 +1289,10 @@ KUBE_PROXY_ARGS="--bind-address=192.168.30.148 \
                  --kubeconfig=/etc/kubernetes/kube-proxy.kubeconfig \
                  --cluster-cidr=10.254.0.0/16"
 EOF
-
+```
 #替换node IP
 kube-proxy启动脚本
-
+```
 vim /usr/lib/systemd/system/kube-proxy.service
 
 [Unit]
@@ -1304,7 +1313,7 @@ LimitNOFILE=65536
 
 [Install]
 WantedBy=multi-user.target
-
+```
 4.创建 nginx 代理
 此时所有 node 应该连接本地的 nginx 代理，然后 nginx 来负载所有 api server；以下为 nginx 代理相关配置
 我们也可以不用nginx代理。需要修改 bootstrap.kubeconfig kube-proxy.kubeconfig中的 API Server 地址即可
@@ -1315,7 +1324,7 @@ WantedBy=multi-user.target
 
 mkdir -p /etc/nginx
 # 写入代理配置
-
+```
 cat > /etc/nginx/nginx.conf <<EOF
 error_log stderr notice;
 
@@ -1341,20 +1350,20 @@ stream {
     }
 }
 EOF
-
+```
 ##servcer 中代理的ip应该是master中的apiserver端口
 # 更新权限
 
 chmod +r /etc/nginx/nginx.conf
 #启动nginx的docker容器。运行转发
-
+```
 docker run -it -d -p 127.0.0.1:6443:6443 -v /etc/nginx:/etc/nginx  --name nginx-proxy --net=host --restart=on-failure:5 --memory=512M  nginx:1.13.5-alpine
-
+```
 
 小提示:可以提前拉nginx镜像
 docker pull daocloud.io/library/nginx:1.13.5-alpine
 为了保证 nginx 的可靠性，综合便捷性考虑，node 节点上的 nginx 使用 docker 启动，同时 使用 systemd 来守护， systemd 配置如下
-
+```
 cat >/etc/systemd/system/nginx-proxy.service <<EOF 
 [Unit]
 Description=kubernetes apiserver docker wrapper
@@ -1373,7 +1382,7 @@ TimeoutStartSec=30s
 WantedBy=multi-user.target
 EOF
 
-
+```
 ➜ systemctl daemon-reload
 ➜ systemctl start nginx-proxy
 ➜ systemctl enable nginx-proxy
@@ -1381,7 +1390,7 @@ EOF
 
 sed -i 's#192.168.60.24#127.0.0.1#g' /etc/kubernetes/bootstrap.kubeconfig
 查看6443端口
-
+```
 [root@node kubernetes]# netstat -lntup
 Active Internet connections (only servers)
 Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name    
@@ -1405,9 +1414,10 @@ lsof: no pwd entry for UID 100
 nginx   1934      100    4u  IPv4  29028      0t0  TCP *:sun-sr-https (LISTEN)
 lsof: no pwd entry for UID 100
 nginx   1935      100    4u  IPv4  29028      0t0  TCP *:sun-sr-https (LISTEN)
+```
 启动kubelet-proxy
 在启动kubelet之前最好将kube-proxy重启一下
-
+```
 systemctl restart kube-proxy
 systemctl enable kubelet
 
@@ -1415,35 +1425,38 @@ systemctl daemon-reload
 systemctl restart kubelet
 systemctl enable kubelet
 记得检查kubelet状态！
-
+```
 5.认证
 由于采用了 TLS Bootstrapping，所以 kubelet 启动后不会立即加入集群，而是进行证书申请
 
 此时只需要在 master 允许其证书申请即可
 # 查看 csr
-
+```
 ➜  kubectl get csr
 NAME        AGE       REQUESTOR           CONDITION
 csr-l9d25   2m        kubelet-bootstrap   Pending
 '
+```
 
 如果我们将2台都启动了kubelet都配置好了并且启动了，这里会显示2台，一个master一个node
 # 签发证书
-
+```
 kubectl certificate approve csr-l9d25  
+```
 #csr-l9d25 为证书名称
 
 或者执行kubectl get csr | grep Pending | awk '{print $1}' | xargs kubectl certificate approve
 
 # 查看 node
 签发完成证书
-
+```
 [root@master ~]# kubectl get nodes
 NAME      STATUS    ROLES     AGE       VERSION
 master    Ready     <none>    40m       v1.11.0
 node      Ready     <none>    39m       v1.11.0
+```
 认证后自动生成了kubelet kubeconfig 文件和公私钥：
-
+```
 $ ls -l /etc/kubernetes/kubelet.kubeconfig
 -rw------- 1 root root 2280 Nov  7 10:26 /etc/kubernetes/kubelet.kubeconfig
 $ ls -l /etc/kubernetes/ssl/kubelet*
@@ -1451,12 +1464,13 @@ $ ls -l /etc/kubernetes/ssl/kubelet*
 -rw------- 1 root root  227 Nov  7 10:22 /etc/kubernetes/ssl/kubelet-client.key
 -rw-r--r-- 1 root root 1115 Nov  7 10:16 /etc/kubernetes/ssl/kubelet.crt
 -rw------- 1 root root 1675 Nov  7 10:16 /etc/kubernetes/ssl/kubelet.key
+```
 #注意：
 apiserver如果不启动后续没法操作
 kubelet里面配置的IP地址都是本机（master配置node）
 Node服务上先启动nginx-proxy在启动kube-proxy。kube-proxy里面地址配置本机127.0.0.1:6443实际上就是master:6443
 
-Calico
+# Calico
 
 
 
